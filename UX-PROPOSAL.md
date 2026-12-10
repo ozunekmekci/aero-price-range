@@ -6,7 +6,7 @@ This proposal outlines a small native addition to `DepositSummary` using data Ae
 
 - Reuse the existing quote-direction flip (defaulting stablecoin pairs to `USDC / token`).
 - Show `Below Range`, `In Range`, or `Above Range` in Aero's existing status text style.
-- Plot the live pool price on an unrolled 3-ring range bar (`#154AFA`, `#8C9FFF`, `#FF1100`).
+- Plot the live pool price and active band proportionally on an unrolled 3-ring range bar (`#154AFA`, `#8C9FFF`, `#FF1100`) over an adaptive round-step price ruler (`1, 2, 5 × 10ⁿ`).
 - When out of range, add a summary row for distance to the nearer bound (`↑ +0.18 USDC (+0.13%)`).
 
 ## 1. Current friction
@@ -37,9 +37,9 @@ To check the position in USD per share, an LP currently has to:
 
 ## 3. States
 
-The card uses Aero's existing typography, `ShadowCard` geometry, and `text-green-50` / `text-red-50` / `text-accent-50` status classes without extra chrome. When `In Range`, the distance row is omitted. When RPC refreshes fail, the range bar dims and the row marks `Base · Stale` with the last successful timestamp.
+The card uses Aero's existing typography, `ShadowCard` geometry, and `text-green-50` / `text-red-50` / `text-accent-50` status classes without extra chrome. Underneath the 3-ring bar, a subtle gray caliper ruler adapts to round intervals (`135–139` when spot is near the range; `125–140` in steps of 5 as price moves further away). When `In Range`, the distance row is omitted. When RPC refreshes fail, the range bar dims and the row marks `Base · Stale` with the last successful timestamp.
 
-![Position states: Below Range, In Range, Above Range, Stale](assets/states-grid.png)
+![Position states and adaptive price ruler: Below Range, In Range, Above Range, Stale](assets/states-grid.png)
 
 ## 4. Proposed native integration
 

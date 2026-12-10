@@ -7,6 +7,9 @@
   const precisePrice = new Intl.NumberFormat("en-US", {
     maximumFractionDigits: 8,
   });
+  const integer = new Intl.NumberFormat("en-US", {
+    maximumFractionDigits: 0,
+  });
   const percent = new Intl.NumberFormat("en-US", {
     style: "percent",
     minimumFractionDigits: 2,
@@ -84,6 +87,90 @@
     return (precise ? precisePrice : displayPrice).format(price);
   }
 
+  function formatTick(value, step) {
+    if (value === 0) return "0";
+    const abs = Math.abs(value);
+    if (abs >= 1e9) return `${Number((value / 1e9).toPrecision(4))}B`;
+    if (abs >= 1e6) return `${Number((value / 1e6).toPrecision(4))}M`;
+    if (abs >= 1e4 && step >= 100) return `${Number((value / 1e3).toPrecision(5))}k`;
+    if (step >= 1) return integer.format(value);
+    if (step < 1e-6) return value.toExponential(1);
+    const decimals = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+    return Number(value.toFixed(decimals)).toString();
+  }
+
+  function buildRuler(lower, upper, spot) {
+    const rangeWidth = upper - lower;
+    if (!Number.isFinite(rangeWidth) || rangeWidth <= 0) return null;
+    const hasSpot = Number.isFinite(spot) && spot > 0;
+    const lo = hasSpot ? Math.min(lower, spot) : lower;
+    const hi = hasSpot ? Math.max(upper, spot) : upper;
+    const span = Math.max(hi - lo, rangeWidth);
+    const pad = Math.max(span * 0.22, rangeWidth * 0.45);
+    const rawMin = Math.max(0, lo - pad);
+    const rawMax = hi + pad;
+    const rawSpan = rawMax - rawMin;
+    if (!Number.isFinite(rawSpan) || rawSpan <= 0) return null;
+
+    const base = 10 ** Math.floor(Math.log10(rawSpan / 4));
+    const candidates = [1, 2, 5, 10, 20, 50].map(mult => mult * base);
+    let step = candidates[0];
+    let min = 0;
+    let max = 0;
+    let intervals = 0;
+    for (const candidate of candidates) {
+      const a = Math.max(0, Math.floor(rawMin / candidate) * candidate);
+      const b = Math.ceil(rawMax / candidate) * candidate;
+      const n = Math.round((b - a) / candidate);
+      step = candidate;
+      min = a;
+      max = b;
+      intervals = n;
+      if (n <= 5) break;
+    }
+    const domain = max - min;
+    if (!Number.isFinite(domain) || domain <= 0 || intervals < 1) return null;
+
+    const mantissa = Math.round(step / 10 ** Math.floor(Math.log10(step)));
+    const subs = mantissa === 2 ? 4 : 5;
+    const majors = [];
+    for (let i = 0; i <= intervals; i++) {
+      const val = Number((min + i * step).toPrecision(10));
+      majors.push({ pct: (i / intervals) * 100, label: formatTick(val, step) });
+    }
+    const bandLeft = Math.min(100, Math.max(0, ((lower - min) / domain) * 100));
+    const bandRight = Math.min(100, Math.max(bandLeft, ((upper - min) / domain) * 100));
+    const marker = hasSpot ? Math.min(99, Math.max(1, ((spot - min) / domain) * 100)) : null;
+    const key = `${min}:${max}:${step}:${subs}`;
+    return { key, intervals, subs, majors, bandLeft, bandWidth: bandRight - bandLeft, marker };
+  }
+
+  function renderRuler(rulerEl, ruler) {
+    if (rulerEl.dataset.rulerKey === ruler.key) return;
+    rulerEl.dataset.rulerKey = ruler.key;
+    const ticks = rulerEl.querySelector(".aero-range-ticks");
+    const labels = rulerEl.querySelector(".aero-range-labels");
+    ticks.textContent = "";
+    labels.textContent = "";
+
+    const total = ruler.intervals * ruler.subs;
+    for (let i = 0; i <= total; i++) {
+      const tick = document.createElement("span");
+      tick.className = i % ruler.subs === 0 ? "is-major" : "is-minor";
+      tick.style.left = `${(i / total) * 100}%`;
+      ticks.append(tick);
+    }
+    for (let i = 0; i < ruler.majors.length; i++) {
+      const { pct, label } = ruler.majors[i];
+      const item = document.createElement("span");
+      item.textContent = label;
+      item.style.left = `${pct}%`;
+      if (i === 0) item.className = "is-first";
+      else if (i === ruler.majors.length - 1) item.className = "is-last";
+      labels.append(item);
+    }
+  }
+
   function createPanel() {
     const card = document.createElement("section");
     card.setAttribute("data-aero-usdc-range", "");
@@ -98,20 +185,30 @@
         <strong data-value="price"></strong>
         <span class="aero-range-unit" data-value="unit"></span>
       </div>
-      <div class="aero-range-scale" aria-hidden="true">
-        <span class="aero-range-track">
-          <span></span><span></span><span></span>
-        </span>
-        <span class="aero-range-band">
-          <span></span><span></span><span></span>
-        </span>
-        <span class="aero-range-marker"></span>
-      </div>
-      <div class="aero-range-bounds">
-        <div><span>Min</span><strong data-value="lower"></strong></div>
-        <div><span>Max</span><strong data-value="upper"></strong></div>
+      <div class="aero-range-gauge" aria-hidden="true">
+        <div class="aero-range-scale">
+          <span class="aero-range-track">
+            <span></span><span></span><span></span>
+          </span>
+          <span class="aero-range-band">
+            <span></span><span></span><span></span>
+          </span>
+          <span class="aero-range-marker"></span>
+        </div>
+        <div class="aero-range-ruler">
+          <div class="aero-range-ticks"></div>
+          <div class="aero-range-labels"></div>
+        </div>
       </div>
       <div class="aero-range-rows">
+        <div class="aero-range-row" data-row="bounds">
+          <span>Range</span>
+          <span class="aero-range-bounds-inline">
+            <strong data-value="lower"></strong>
+            <span class="aero-range-muted">–</span>
+            <strong data-value="upper"></strong>
+          </span>
+        </div>
         <div class="aero-range-row" data-row="distance" hidden>
           <span>To enter range</span>
           <span class="aero-range-delta">
@@ -158,13 +255,17 @@
     setText("upper", formattedBound(bounds.upper));
     panel.dataset.state = status;
 
+    const gauge = panel.querySelector(".aero-range-gauge");
     const scale = panel.querySelector(".aero-range-scale");
-    const width = bounds.upper - bounds.lower;
-    scale.hidden = !Number.isFinite(width) || width <= 0;
-    scale.classList.toggle("has-price", Boolean(quote));
-    if (quote && !scale.hidden) {
-      const onScale = 18 + 64 * (quote.price - bounds.lower) / width;
-      scale.style.setProperty("--aero-marker", `${Math.min(98, Math.max(2, onScale))}%`);
+    const rulerEl = panel.querySelector(".aero-range-ruler");
+    const ruler = buildRuler(bounds.lower, bounds.upper, quote?.price);
+    gauge.hidden = !ruler;
+    scale.classList.toggle("has-price", Boolean(quote && ruler));
+    if (ruler) {
+      scale.style.setProperty("--aero-band-left", `${ruler.bandLeft}%`);
+      scale.style.setProperty("--aero-band-width", `${ruler.bandWidth}%`);
+      if (ruler.marker !== null) scale.style.setProperty("--aero-marker", `${ruler.marker}%`);
+      renderRuler(rulerEl, ruler);
     }
 
     const outside = fresh && (status === "below" || status === "above");

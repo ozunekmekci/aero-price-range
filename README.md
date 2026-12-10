@@ -10,11 +10,11 @@ The main goal of this repository is to propose adding these controls natively to
 
 - **Consistent `USDC / token` quote:** Shows live spot price and tick-exact `Min` / `Max` bounds in the same unit (for example `136.16` against `136.34–137.57 USDC / NVDAc`).
 - **Directional status:** Labels `In Range`, `Below Range`, `Above Range`, or `Stale` in Aero's existing status colors (`text-green-50`, `text-red-50`, `text-accent-50`).
-- **Unrolled 3-ring range bar:** Plots spot price against three parallel ribbons using Aero's official logo colors (`#154AFA`, `#8C9FFF`, `#FF1100`) and Aero's crisp slider thumb style.
+- **Unrolled 3-ring bar & adaptive price ruler:** Plots the active range and live spot price proportionally on three parallel ribbons using Aero's official logo colors (`#154AFA`, `#8C9FFF`, `#FF1100`), anchored over a light-gray caliper ruler that picks clean round steps (`1, 2, 5 × 10ⁿ`, such as `135–139` or `125–140`).
 - **Structured distance row:** When out of range, adds a `To enter range` summary row showing exact direction, USDC delta, and percent (e.g. `↑ +0.18 USDC (+0.13%)`). Hidden when `In Range`.
 - **Native Aero theme support:** Reads Aero's live CSS custom properties (`--color-background`, `--color-accent-*`, `--color-green-50`, `--color-red-50`) and `ShadowCard` bottom lip, adapting automatically to both dark and light themes.
 
-![Position states: Below Range, In Range, Above Range, Stale](assets/states-grid.png)
+![Position states and adaptive price ruler: Below Range, In Range, Above Range, Stale](assets/states-grid.png)
 
 ## Proposed native integration for Aero
 
