@@ -129,7 +129,7 @@
       unavailable: "Live price unavailable",
       loading: "Waiting for price",
     };
-    const bounds = quote ?? range;
+    const bounds = quote ? { lower: quote.lower, upper: quote.upper ?? Infinity } : range;
     const precise = formatPrice(bounds.lower) === formatPrice(bounds.upper) ||
       (quote && [bounds.lower, bounds.upper].some(bound => bound !== quote.price &&
         formatPrice(bound) === formatPrice(quote.price)));

@@ -59,19 +59,25 @@ async function readPosition(pool, id) {
     [address(manager), `0x99fbab88${id}`], // positions(uint256)
     [asset, "0x313ce567"], // decimals()
   ]);
+  const tickSpacing = tick(spacing);
   if (position.length < 7 || address(position[2]) !== token0 || address(position[3]) !== token1 ||
-      tick(position[4]) !== tick(spacing)) return null;
+      tickSpacing <= 0 || tick(position[4]) !== tickSpacing) return null;
 
   const lowerTick = tick(position[5]);
   const upperTick = tick(position[6]);
   const assetDecimals = Number(integer(decimals));
   if (lowerTick < -887272 || upperTick > 887272 || lowerTick >= upperTick || assetDecimals > 255) return null;
+  const minUsableTick = Math.ceil(-887272 / tickSpacing) * tickSpacing;
+  const maxUsableTick = Math.floor(887272 / tickSpacing) * tickSpacing;
+  const fullLowTick = lowerTick <= minUsableTick;
+  const fullHighTick = upperTick >= maxUsableTick;
   const scale = 10 ** (6 - assetDecimals);
   const toUsdc = ratio => inverse ? 1 / (ratio * scale) : ratio / scale;
-  const first = toUsdc(1.0001 ** lowerTick);
-  const second = toUsdc(1.0001 ** upperTick);
+  const first = fullLowTick ? (inverse ? null : 0) : toUsdc(1.0001 ** lowerTick);
+  const second = fullHighTick ? (inverse ? 0 : null) : toUsdc(1.0001 ** upperTick);
   const [lower, upper] = inverse ? [second, first] : [first, second];
-  if (!Number.isFinite(upper) || lower <= 0) return null;
+  if ((lower !== 0 && (!Number.isFinite(lower) || lower < 0)) ||
+      (upper !== null && (!Number.isFinite(upper) || upper <= 0))) return null;
   return { lower, upper, lowerTick, upperTick, inverse, toUsdc };
 }
 

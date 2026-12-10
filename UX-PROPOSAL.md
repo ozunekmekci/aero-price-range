@@ -1,6 +1,6 @@
 # UX Proposal: Readable Quote Direction & Live Range Context on Aero Deposit Overview
 
-> **TL;DR** — On concentrated-liquidity pools where `USDC` is `token0` (such as `NVDAc / USDC`), Aero's **Deposit Overview** shows inverted prices like `0.007269–0.007335 NVDAc / USDC` and a binary `Out of Range` label without showing the current pool price. Adding a **quote-direction toggle** (defaulting stablecoin pairs to `USDC per token`), **live spot price on a compact range bar**, **directional status** (`Below range` / `In range` / `Above range`), and **distance to entry** turns a slow mental-math check into an instant decision — using data Aero's frontend already loads.
+> **TL;DR** — Aero already includes a **Flip price direction** control when *creating* a deposit (`DepositPriceRange`), yet the **Deposit Overview** (`DepositSummary`) still shows fixed inverted prices like `0.007269–0.007335 NVDAc / USDC` and a binary `Out of Range` label without the current pool price. Bringing the same quote-direction flip (defaulting stablecoin pairs to `USDC per token`), **live spot price on a compact range bar**, **directional status** (`Below range` / `In range` / `Above range`), and **distance to entry** to the Deposit Overview turns a slow mental-math check into an instant decision — using data Aero's frontend already loads.
 
 ---
 
@@ -39,19 +39,19 @@ For a liquidity provider who thinks in **USD per share** (how stocks, tokens, an
 3. **Actionable distance, zero clutter when active:** When a position is `In range`, the card stays quiet and clean. When `Below range` or `Above range`, it surfaces the exact move needed to reach the nearer bound.
 4. **Honest freshness:** If price data fails to refresh, the UI explicitly labels `Stale price` with the last successful check timestamp instead of showing outdated numbers as live.
 
-![All four position states rendered by the open-source extension](assets/states-grid.png)
+![All four position states rendered in Aero's native design language](assets/states-grid.png)
 
 ---
 
 ## 3. Proposed Native Experience for Aero
 
-Rather than requiring users to install a browser extension, this UX fits directly into Aero's existing **Deposit Overview** with minimal surface area:
+Rather than requiring users to install a browser extension, this UX fits directly into Aero's existing **Deposit Overview** using Aero's own design tokens (`--color-accent-*`, `--color-brand-*`, `--color-green-*`, `--color-amber-*`, `ShadowCard` geometry, and `90°` brand-to-lavender sweep):
 
 ![Suggested native integration concept for Aero Deposit Overview](assets/native-aero-proposal.png)
 
 ### Four Small Native Additions
 
-1. **Quote direction toggle (`⇄`):** Allow LPs to flip between `token1 / token0` and `token0 / token1` right on the Deposit Overview, with stablecoin pairs defaulting to `USDC per token`. Flipping automatically inverts the bounds and swaps `Min` / `Max`.
+1. **Reuse Aero's existing quote-direction toggle:** Bring the `Flip price direction` pill control already built in `DepositPriceRange` into `DepositSummary`, defaulting stablecoin pairs to `USDC per token`. Flipping automatically inverts the bounds and swaps `Min` / `Max`.
 2. **Directional range status:** Upgrade `Out of Range` to **`Below range`** or **`Above range`** so the status badge itself carries actionable meaning.
 3. **Compact current-price range bar:** Display the current pool price and plot its marker against the active `[min, max]` band.
 4. **Distance to nearest bound:** When out of range, show the exact quote-currency delta and percentage move required to re-enter the range.
@@ -63,13 +63,13 @@ Rather than requiring users to install a browser extension, this UX fits directl
 - **Zero extra RPC calls required natively:** Aero's `DepositSummary` component already receives `position` (`tickLower`, `tickUpper`), `token0`, `token1`, and `pool` state from `DepositContext`. Computing the inverted bounds, live spot price, marker position, and distance to entry is purely client-side math on data already loaded.
 - **Keep tick-exact boundary status:** Determine `Below range` / `In range` / `Above range` from exact tick comparison (`currentTick < tickLower`, `currentTick >= tickUpper`, mapped to the active quote orientation), and round prices only at render time.
 - **Avoid double-rounding drift:** Derive inverted bounds directly from `position.tickLower` and `position.tickUpper` rather than inverting the already-rounded `Min price` / `Max price` strings (`1 / 0.007335 = 136.33` vs. exact tick `-3100` = `136.34`).
-- **Handle edge cases cleanly:** Full-range positions (`0` to `∞`) can hide the proportional bar while still showing the readable quote unit and live pool price; very tight ranges can expand decimal precision automatically when rounded bounds would otherwise collide.
+- **Handle edge cases cleanly:** Full-range positions (`0` to `∞`, where `tickLower <= minUsableTick` or `tickUpper >= maxUsableTick`) hide the proportional bar while still showing the readable quote unit and live pool price; very tight ranges expand decimal precision automatically when rounded bounds would otherwise collide.
 
 ---
 
 ## 5. Open-Source Reference Implementation
 
-To validate the UX on real positions, this repository includes a lightweight, dependency-free Chrome/Chromium extension (**Aero Price Range**) that renders the card directly on `app.aero.xyz` deposit overviews using read-only `eth_call` queries to Base mainnet.
+To validate the UX on real positions, this repository includes a lightweight, dependency-free Chrome/Chromium extension (**Aero Price Range**) styled with Aero's own CSS custom properties (supporting both Aero dark and light themes) that renders the card directly on `app.aero.xyz` deposit overviews using read-only `eth_call` queries to Base mainnet.
 
 - **Repository:** [ozunekmekci/aero-price-range](https://github.com/ozunekmekci/aero-price-range)
 - **Installation & Source:** [README.md](README.md)
