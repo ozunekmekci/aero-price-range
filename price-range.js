@@ -9,6 +9,7 @@
   });
   const percent = new Intl.NumberFormat("en-US", {
     style: "percent",
+    minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
   const clock = new Intl.DateTimeFormat("en-US", {
@@ -90,24 +91,38 @@
     card.setAttribute("aria-label", "Deposit price range");
     card.innerHTML = `
       <div class="aero-range-head">
-        <span class="aero-range-unit" data-value="unit"></span>
-        <span class="aero-range-badge" data-value="status" role="status"></span>
+        <span class="aero-range-label" data-value="priceLabel">Current price</span>
+        <span class="aero-range-status" data-value="status" role="status"></span>
       </div>
-      <div class="aero-range-current">
-        <span data-value="priceLabel">Current pool price</span>
+      <div class="aero-range-spot">
         <strong data-value="price"></strong>
+        <span class="aero-range-unit" data-value="unit"></span>
       </div>
       <div class="aero-range-scale" aria-hidden="true">
-        <span class="aero-range-band"></span>
+        <span class="aero-range-track">
+          <span></span><span></span><span></span>
+        </span>
+        <span class="aero-range-band">
+          <span></span><span></span><span></span>
+        </span>
         <span class="aero-range-marker"></span>
       </div>
       <div class="aero-range-bounds">
-        <div><span>Lower bound</span><strong data-value="lower"></strong></div>
-        <div><span>Upper bound</span><strong data-value="upper"></strong></div>
+        <div><span>Min</span><strong data-value="lower"></strong></div>
+        <div><span>Max</span><strong data-value="upper"></strong></div>
       </div>
-      <div class="aero-range-footer">
-        <p data-value="distance" hidden></p>
-        <p data-value="source"></p>
+      <div class="aero-range-rows">
+        <div class="aero-range-row" data-row="distance" hidden>
+          <span>To enter range</span>
+          <span class="aero-range-delta">
+            <strong data-value="distance"></strong>
+            <span class="aero-range-muted" data-value="distancePct"></span>
+          </span>
+        </div>
+        <div class="aero-range-row aero-range-meta">
+          <span data-value="source"></span>
+          <span class="aero-range-time" data-value="checkedAt"></span>
+        </div>
       </div>`;
     return card;
   }
@@ -122,12 +137,12 @@
     const fresh = quote && !error && Date.now() - quote.readAt <= 2 * interval;
     const status = fresh ? quote.status : quote ? "stale" : error ? "unavailable" : "loading";
     const labels = {
-      inside: "In range",
-      below: "Below range",
-      above: "Above range",
-      stale: "Stale price",
-      unavailable: "Live price unavailable",
-      loading: "Waiting for price",
+      inside: "In Range",
+      below: "Below Range",
+      above: "Above Range",
+      stale: "Stale",
+      unavailable: error === "unsupported" ? "Approx." : "Unavailable",
+      loading: "Loading",
     };
     const bounds = quote ? { lower: quote.lower, upper: quote.upper ?? Infinity } : range;
     const precise = formatPrice(bounds.lower) === formatPrice(bounds.upper) ||
@@ -135,9 +150,9 @@
         formatPrice(bound) === formatPrice(quote.price)));
     const formattedBound = bound => (quote || !Number.isFinite(bound) || bound === 0 ? "" : "≈ ") +
       formatPrice(bound, precise);
-    setText("unit", `USDC per ${range.symbol}`);
+    setText("unit", `USDC / ${range.symbol}`);
     setText("status", labels[status]);
-    setText("priceLabel", status === "stale" ? "Last known pool price" : "Current pool price");
+    setText("priceLabel", status === "stale" ? "Last price" : "Current price");
     setText("price", quote ? formatPrice(quote.price, precise) : "—");
     setText("lower", formattedBound(bounds.lower));
     setText("upper", formattedBound(bounds.upper));
@@ -153,25 +168,39 @@
     }
 
     const outside = fresh && (status === "below" || status === "above");
-    const distance = panel.querySelector('[data-value="distance"]');
-    distance.hidden = !outside;
+    const distanceRow = panel.querySelector('[data-row="distance"]');
+    distanceRow.hidden = !outside;
     if (outside) {
       const rising = status === "below";
       const boundary = rising ? bounds.lower : bounds.upper;
       const gap = Math.abs(boundary - quote.price);
       const change = gap / quote.price;
-      const direction = rising ? "rise" : "fall";
-      const move = change > 0 && change < 0.0001 ? "less than 0.01%" : percent.format(change);
-      setText("distance", gap > boundary * 1e-10
-        ? `To enter the range, price needs to ${direction} by about ${formatPrice(gap)} USDC (${move}).`
-        : `To enter the range, price needs to cross the ${rising ? "lower" : "upper"} bound.`);
+      const arrow = rising ? "↑" : "↓";
+      const sign = rising ? "+" : "-";
+      const pctText = change > 0 && change < 0.0001
+        ? `(${sign}<0.01%)`
+        : `(${sign}${percent.format(change)})`;
+      if (gap > boundary * 1e-10) {
+        setText("distance", `${arrow} ${sign}${formatPrice(gap)} USDC`);
+        setText("distancePct", pctText);
+      } else {
+        setText("distance", rising ? "At lower bound" : "At upper bound");
+        setText("distancePct", "");
+      }
     }
 
-    const source = quote ? `Base pool · Last checked at ${clock.format(quote.readAt)}`
-      : error === "unsupported" ? "Live pricing is available for supported USDC positions on Base."
-      : error ? "Could not reach Base RPC. Retrying automatically."
-      : "Reading the Base pool";
+    const source = quote
+      ? (status === "stale" ? "Base · Stale" : "Base")
+      : error === "unsupported" ? "From page"
+      : error ? "Base · Retrying"
+      : "Base";
+    const checkedAt = quote
+      ? clock.format(quote.readAt)
+      : error === "unsupported" ? "No live Base pool"
+      : error ? "RPC unavailable"
+      : "Reading pool";
     setText("source", source);
+    setText("checkedAt", checkedAt);
   }
 
   async function refresh(state) {

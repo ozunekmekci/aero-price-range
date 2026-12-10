@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Aero Price Range",
-  "version": "1.2.1",
+  "version": "1.3.1",
   "description": "Shows deposit bounds, the current Base pool price, and the distance to range in USDC per token.",
   "homepage_url": "https://github.com/ozunekmekci/aero-price-range",
   "host_permissions": ["https://mainnet.base.org/*"],
